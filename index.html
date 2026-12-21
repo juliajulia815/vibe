@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>직사각형 넓이합으로 곡선 아래 넓이 구하기</title>
+<style>
+  :root {
+    --bg: #fdf8ef;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --navy: #1e3a8a;
+    --blue: #2563eb;
+    --sky: #60a5fa;
+    --sky-soft: #e0edff;
+    --orange: #f59e0b;
+    --orange-soft: #fff4dc;
+    --line: #e5e7eb;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 48px; }
+  header { text-align: center; margin-bottom: 22px; }
+  header h1 { font-size: 26px; margin: 0 0 6px; color: var(--navy); }
+  header p { margin: 0; color: var(--muted); }
+  .badge {
+    display: inline-block; background: var(--sky-soft); color: var(--navy);
+    font-weight: 700; font-size: 14px; padding: 2px 12px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .card {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: 0 4px 18px rgba(30, 58, 138, 0.08);
+    padding: 20px 22px; margin-bottom: 18px;
+  }
+  .card h2 { font-size: 20px; margin: 0 0 14px; color: var(--navy); display: flex; align-items: center; gap: 10px; }
+  .tag {
+    background: var(--blue); color: #fff; font-size: 14px; font-weight: 700;
+    padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 20px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  select, input[type=number] {
+    width: 100%; font: inherit; padding: 8px 12px; border: 2px solid var(--line);
+    border-radius: 12px; background: #fff; color: var(--ink);
+  }
+  select:focus, input:focus { outline: none; border-color: var(--sky); }
+  .interval { display: flex; align-items: center; gap: 8px; }
+  .interval input { width: 90px; }
+  .n-row { display: flex; align-items: center; gap: 12px; }
+  .n-row input[type=range] { flex: 1; accent-color: var(--blue); }
+  .n-row input[type=number] { width: 84px; }
+  .seg { display: inline-flex; background: var(--sky-soft); border-radius: 999px; padding: 4px; }
+  .seg button {
+    font: inherit; font-weight: 600; border: 0; background: transparent; color: var(--navy);
+    padding: 6px 16px; border-radius: 999px; cursor: pointer;
+  }
+  .seg button.on { background: var(--blue); color: #fff; }
+  .warn {
+    display: none; margin-top: 12px; background: var(--orange-soft); color: #92400e;
+    border-radius: 12px; padding: 8px 14px;
+  }
+  .canvas-box { position: relative; }
+  canvas { width: 100%; height: 380px; display: block; border-radius: 12px; background: #fbfdff; }
+  .tip {
+    position: absolute; pointer-events: none; display: none;
+    background: var(--navy); color: #fff; font-size: 14px; line-height: 1.5;
+    padding: 6px 10px; border-radius: 10px; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,.15);
+  }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .res {
+    border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; text-align: center;
+  }
+  .res.active { border-color: var(--blue); background: var(--sky-soft); }
+  .res.exact { border-style: dashed; border-color: var(--navy); }
+  .res .name { font-weight: 600; color: var(--muted); }
+  .res .val { font-size: 28px; font-weight: 800; color: var(--navy); }
+  .res .err { font-size: 14px; color: #b45309; }
+  .formula {
+    margin-top: 14px; background: #f8fafc; border-radius: 12px; padding: 10px 14px;
+    font-family: "Cambria Math", "Times New Roman", serif; font-size: 17px; overflow-x: auto;
+  }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+  th { color: var(--navy); background: var(--sky-soft); }
+  th:first-child, td:first-child { text-align: center; }
+  td.err { color: #b45309; }
+  tr.latest td { background: #f0f7ff; font-weight: 700; }
+  .table-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .table-top p { margin: 0; color: var(--muted); font-size: 14px; }
+  .btn {
+    font: inherit; font-weight: 600; border: 2px solid var(--sky); background: #fff; color: var(--navy);
+    padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .btn:hover { background: var(--sky-soft); }
+  .empty { text-align: center; color: var(--muted); padding: 14px; }
+  details {
+    background: var(--orange-soft); border-radius: 14px; padding: 10px 16px; margin-bottom: 10px;
+  }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 8px 0 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="badge">미적분1 · 정적분</span>
+    <h1>직사각형을 늘리면 넓이는 어디로 갈까?</h1>
+    <p>곡선 아래를 직사각형 n개로 채우고, n을 키우며 넓이합의 변화를 관찰해 보세요.</p>
+  </header>
+
+  <!-- 활동 1: 설정 -->
+  <section class="card">
+    <h2><span class="tag">활동 1</span> 곡선과 직사각형 정하기</h2>
+    <div class="grid">
+      <div>
+        <label for="fn">함수</label>
+        <select id="fn">
+          <option value="sq">y = x²</option>
+          <option value="cube">y = x³</option>
+          <option value="dec">y = 4 − x²</option>
+        </select>
+      </div>
+      <div>
+        <label>구간 [a, b] <span style="font-weight:400;color:var(--muted);font-size:14px">(0 ≤ a &lt; b ≤ 2)</span></label>
+        <div class="interval">
+          <input id="a" type="number" value="0" min="0" max="2" step="0.1" aria-label="구간 시작 a">
+          <span>~</span>
+          <input id="b" type="number" value="1" min="0" max="2" step="0.1" aria-label="구간 끝 b">
+        </div>
+      </div>
+      <div>
+        <label for="nRange">직사각형 개수 n</label>
+        <div class="n-row">
+          <input id="nRange" type="range" min="1" max="100" value="4">
+          <input id="nNum" type="number" min="1" max="100" value="4" aria-label="직사각형 개수 n">
+        </div>
+      </div>
+      <div>
+        <label>높이를 정하는 점</label>
+        <div class="seg" role="group" aria-label="높이 기준">
+          <button id="btnLeft" type="button">왼쪽 끝점</button>
+          <button id="btnRight" type="button" class="on">오른쪽 끝점</button>
+        </div>
+      </div>
+    </div>
+    <div class="warn" id="warn"></div>
+  </section>
+
+  <!-- 그래프 -->
+  <section class="card">
+    <h2>그래프</h2>
+    <div class="canvas-box">
+      <canvas id="cv"></canvas>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--navy)"></i>곡선 y = f(x)</span>
+      <span><i style="background:rgba(96,165,250,.4);border:2px solid var(--blue)"></i>직사각형</span>
+      <span><i style="background:var(--orange);border-radius:50%"></i>높이를 정한 점 (xₖ, f(xₖ))</span>
+      <span>직사각형에 마우스를 올려 보세요.</span>
+    </div>
+  </section>
+
+  <!-- 활동 2: 결과 -->
+  <section class="card">
+    <h2><span class="tag">활동 2</span> 왼쪽 합 · 정적분 · 오른쪽 합 비교</h2>
+    <div class="results">
+      <div class="res" id="resLeft">
+        <div class="name">왼쪽 끝점 넓이합</div>
+        <div class="val" id="vLeft">-</div>
+        <div class="err" id="eLeft"></div>
+      </div>
+      <div class="res exact">
+        <div class="name">정적분 값 (실제 넓이)</div>
+        <div class="val" id="vExact">-</div>
+        <div class="err" id="exactFrac" style="color:var(--muted)"></div>
+      </div>
+      <div class="res" id="resRight">
+        <div class="name">오른쪽 끝점 넓이합</div>
+        <div class="val" id="vRight">-</div>
+        <div class="err" id="eRight"></div>
+      </div>
+    </div>
+    <div class="formula" id="formula"></div>
+  </section>
+
+  <!-- 활동 3: 수렴 기록 -->
+  <section class="card">
+    <h2><span class="tag">활동 3</span> n을 늘려 수렴 확인하기</h2>
+    <div class="table-top">
+      <p>n을 바꿀 때마다 기록돼요. 함수나 구간을 바꾸면 새로 시작해요.</p>
+      <button class="btn" id="clear" type="button">기록 지우기</button>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>n</th><th>왼쪽 합</th><th>오른쪽 합</th><th>왼쪽 오차</th><th>오른쪽 오차</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table></div>
+  </section>
+
+  <!-- 생각해 보기 -->
+  <section class="card">
+    <h2>생각해 보기</h2>
+    <details>
+      <summary>Q1. y = x²에서는 왼쪽 합이 항상 정적분보다 작아요. 왜 그럴까요?</summary>
+      <p>y = x²는 구간 [0, 2]에서 증가함수예요. 각 작은 구간에서 왼쪽 끝의 함숫값이 가장 작으므로, 왼쪽 끝점 직사각형은 곡선 아래에 들어가고 오른쪽 끝점 직사각형은 곡선 위로 튀어나와요. 그래서 왼쪽 합 &lt; 정적분 &lt; 오른쪽 합이에요.</p>
+    </details>
+    <details>
+      <summary>Q2. 감소함수 y = 4 − x²에서는 어느 쪽 합이 더 클까요? 함수를 바꿔 확인해 보세요.</summary>
+      <p>감소함수에서는 왼쪽 끝의 함숫값이 가장 커요. 그래서 반대로 오른쪽 합 &lt; 정적분 &lt; 왼쪽 합이 돼요. 그래도 n이 커지면 두 합 모두 같은 정적분 값으로 다가가요.</p>
+    </details>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  // ----- 가상 자료: 함수 3개 -----
+  const FUNCS = {
+    sq:   { label: "x²",     f: x => x * x,     F: x => x ** 3 / 3,     tex: k => `(${k})²` },
+    cube: { label: "x³",     f: x => x ** 3,    F: x => x ** 4 / 4,     tex: k => `(${k})³` },
+    dec:  { label: "4 − x²", f: x => 4 - x * x, F: x => 4 * x - x ** 3 / 3, tex: k => `{4 − (${k})²}` }
+  };
+
+  const $ = id => document.getElementById(id);
+  const state = { fn: "sq", a: 0, b: 1, n: 4, mode: "right" };
+  let log = new Map(); // n -> {left, right}
+  let lastN = null;
+
+  // ----- 계산 -----
+  function riemann(f, a, b, n, mode) {
+    const dx = (b - a) / n;
+    let s = 0;
+    for (let k = 1; k <= n; k++) {
+      const x = mode === "left" ? a + (k - 1) * dx : a + k * dx;
+      s += f(x) * dx;
+    }
+    return s;
+  }
+
+  function fmt(v) {
+    const r = Math.round(v * 1e5) / 1e5;
+    return r.toFixed(5).replace(/\.?0+$/, "") || "0";
+  }
+
+  function toFraction(v) {
+    for (let q = 1; q <= 1000; q++) {
+      const p = Math.round(v * q);
+      if (Math.abs(v - p / q) < 1e-9) return q === 1 ? String(p) : `${p}/${q}`;
+    }
+    return null;
+  }
+
+  // ----- 입력 -----
+  function readInputs() {
+    const a = parseFloat($("a").value), b = parseFloat($("b").value);
+    const warn = $("warn");
+    if (isNaN(a) || isNaN(b) || a < 0 || b > 2 || a >= b) {
+      warn.textContent = "구간은 0 ≤ a < b ≤ 2 가 되도록 입력해 주세요.";
+      warn.style.display = "block";
+      return false;
+    }
+    warn.style.display = "none";
+    if (a !== state.a || b !== state.b) resetLog();
+    state.a = a; state.b = b;
+    return true;
+  }
+
+  function setN(v, record) {
+    let n = Math.round(Number(v));
+    if (!isFinite(n)) return;
+    n = Math.min(100, Math.max(1, n));
+    state.n = n;
+    $("nRange").value = n;
+    $("nNum").value = n;
+    update(record);
+  }
+
+  function resetLog() { log = new Map(); lastN = null; }
+
+  // ----- 그리기 -----
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  let view = null; // 좌표 변환 정보와 직사각형 위치
+
+  function draw() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const { fn, a, b, n, mode } = state;
+    const f = FUNCS[fn].f;
+    const pad = { l: 48, r: 20, t: 20, b: 36 };
+    const xMin = 0, xMax = Math.max(b, 1) + 0.15 * Math.max(b, 1);
+    let yMax = 0;
+    for (let i = 0; i <= 200; i++) yMax = Math.max(yMax, f(xMin + (xMax - xMin) * i / 200));
+    yMax = Math.min(yMax, Math.max(f(a), f(b)) * 1.6 + 0.2);
+    yMax = niceCeil(yMax);
+    const X = x => pad.l + (x - xMin) / (xMax - xMin) * (W - pad.l - pad.r);
+    const Y = y => H - pad.b - y / yMax * (H - pad.t - pad.b);
+
+    // 격자와 눈금
+    ctx.font = "13px sans-serif";
+    ctx.fillStyle = "#6b7280";
+    ctx.strokeStyle = "#eef2f7";
+    ctx.lineWidth = 1;
+    const xStep = xMax > 2 ? 0.5 : 0.25;
+    for (let x = 0; x <= xMax + 1e-9; x += xStep) {
+      ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(yMax)); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText(+x.toFixed(2), X(x), H - pad.b + 18);
+    }
+    const yStep = niceStep(yMax / 5);
+    for (let y = yStep; y <= yMax + 1e-9; y += yStep) {
+      ctx.beginPath(); ctx.moveTo(X(xMin), Y(y)); ctx.lineTo(X(xMax), Y(y)); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(+y.toFixed(2), pad.l - 8, Y(y) + 4);
+    }
+
+    // 직사각형
+    const dx = (b - a) / n;
+    const rects = [];
+    for (let k = 1; k <= n; k++) {
+      const x0 = a + (k - 1) * dx, x1 = a + k * dx;
+      const xs = mode === "left" ? x0 : x1;
+      const h = f(xs);
+      rects.push({ k, x0, x1, xs, h, px0: X(x0), px1: X(x1), py: Y(h) });
+      ctx.fillStyle = "rgba(96, 165, 250, 0.4)";
+      ctx.fillRect(X(x0), Y(h), X(x1) - X(x0), Y(0) - Y(h));
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = n > 60 ? 0.6 : 1.4;
+      ctx.strokeRect(X(x0), Y(h), X(x1) - X(x0), Y(0) - Y(h));
+    }
+
+    // 축
+    ctx.strokeStyle = "#374151"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(xMin), Y(0)); ctx.lineTo(X(xMax), Y(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(0), Y(yMax)); ctx.stroke();
+    ctx.fillStyle = "#374151"; ctx.textAlign = "left";
+    ctx.fillText("x", X(xMax) - 10, Y(0) - 8);
+    ctx.fillText("y", X(0) + 8, Y(yMax) + 12);
+
+    // 곡선
+    ctx.save();
+    ctx.beginPath(); ctx.rect(pad.l, pad.t - 10, W, H); ctx.clip();
+    ctx.strokeStyle = "#1e3a8a"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i <= 400; i++) {
+      const x = xMin + (xMax - xMin) * i / 400;
+      i ? ctx.lineTo(X(x), Y(f(x))) : ctx.moveTo(X(x), Y(f(x)));
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 높이를 정한 점
+    if (n <= 40) {
+      ctx.fillStyle = "#f59e0b";
+      rects.forEach(r => { ctx.beginPath(); ctx.arc(X(r.xs), Y(r.h), 4.5, 0, Math.PI * 2); ctx.fill(); });
+    }
+
+    // 구간 끝 표시
+    ctx.fillStyle = "#1e3a8a"; ctx.textAlign = "center"; ctx.font = "bold 13px sans-serif";
+    ctx.fillText("a", X(a), Y(0) + 32);
+    ctx.fillText("b", X(b), Y(0) + 32);
+
+    // 함수 이름
+    ctx.font = "bold 16px sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = "#1e3a8a";
+    ctx.fillText("y = " + FUNCS[fn].label, W - pad.r - 6, pad.t + 8);
+
+    view = { rects, Y0: Y(0), dx };
+  }
+
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+  }
+  function niceCeil(v) { const s = niceStep(v / 5); return Math.ceil(v / s) * s; }
+
+  // ----- 말풍선 -----
+  cv.addEventListener("mousemove", e => {
+    const tip = $("tip");
+    if (!view) return;
+    const rect = cv.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const r = view.rects.find(r => mx >= r.px0 && mx <= r.px1 && my >= Math.min(r.py, view.Y0) && my <= view.Y0);
+    if (!r) { tip.style.display = "none"; return; }
+    tip.innerHTML = `${r.k}번째 직사각형<br>xₖ = ${fmt(r.xs)}, f(xₖ) = ${fmt(r.h)}<br>넓이 = ${fmt(r.h)} × ${fmt(view.dx)} = ${fmt(r.h * view.dx)}`;
+    tip.style.display = "block";
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.min(mx + 14, rect.width - tw - 4) + "px";
+    tip.style.top = Math.max(my - 70, 0) + "px";
+  });
+  cv.addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+
+  // ----- 결과와 기록 -----
+  function update(record) {
+    if (!readInputs()) return;
+    const { fn, a, b, n, mode } = state;
+    const F = FUNCS[fn];
+    const left = riemann(F.f, a, b, n, "left");
+    const right = riemann(F.f, a, b, n, "right");
+    const exact = F.F(b) - F.F(a);
+
+    $("vLeft").textContent = fmt(left);
+    $("vRight").textContent = fmt(right);
+    $("vExact").textContent = fmt(exact);
+    const frac = toFraction(exact);
+    $("exactFrac").textContent = frac && frac.includes("/") ? `= ${frac}` : "";
+    $("eLeft").textContent = `오차 ${fmt(Math.abs(left - exact))}`;
+    $("eRight").textContent = `오차 ${fmt(Math.abs(right - exact))}`;
+    $("resLeft").classList.toggle("active", mode === "left");
+    $("resRight").classList.toggle("active", mode === "right");
+    $("btnLeft").classList.toggle("on", mode === "left");
+    $("btnRight").classList.toggle("on", mode === "right");
+
+    const dx = fmt((b - a) / n);
+    const xk = mode === "left"
+      ? (a === 0 ? `${dx}(k−1)` : `${fmt(a)} + ${dx}(k−1)`)
+      : (a === 0 ? `${dx}k` : `${fmt(a)} + ${dx}k`);
+    const sum = mode === "left" ? left : right;
+    $("formula").innerHTML =
+      `${mode === "left" ? "왼쪽" : "오른쪽"} 끝점: &nbsp;Σ<sub>k=1</sub><sup>${n}</sup> f(xₖ)·Δx &nbsp;=&nbsp; ` +
+      `Σ<sub>k=1</sub><sup>${n}</sup> ${F.tex(xk)} × ${dx} &nbsp;=&nbsp; <b>${fmt(sum)}</b>` +
+      `<br><span style="font-size:14px;color:#6b7280">Δx = (b − a) / n = (${fmt(b)} − ${fmt(a)}) / ${n} = ${dx}</span>`;
+
+    if (record) {
+      log.set(n, { left, right, exact });
+      lastN = n;
+    }
+    renderLog();
+    draw();
+  }
+
+  function renderLog() {
+    const body = $("log");
+    if (log.size === 0) {
+      body.innerHTML = `<tr><td colspan="5" class="empty">아직 기록이 없어요. n을 바꿔 보세요.</td></tr>`;
+      return;
+    }
+    body.innerHTML = [...log.entries()].sort((p, q) => p[0] - q[0]).map(([n, r]) =>
+      `<tr class="${n === lastN ? "latest" : ""}"><td>${n}</td><td>${fmt(r.left)}</td><td>${fmt(r.right)}</td>` +
+      `<td class="err">${fmt(Math.abs(r.left - r.exact))}</td><td class="err">${fmt(Math.abs(r.right - r.exact))}</td></tr>`
+    ).join("");
+  }
+
+  // ----- 이벤트 -----
+  $("fn").addEventListener("change", e => { state.fn = e.target.value; resetLog(); update(true); });
+  $("a").addEventListener("input", () => update(false));
+  $("b").addEventListener("input", () => update(false));
+  $("a").addEventListener("change", () => update(true));
+  $("b").addEventListener("change", () => update(true));
+  $("nRange").addEventListener("input", e => setN(e.target.value, false));
+  $("nRange").addEventListener("change", e => setN(e.target.value, true));
+  $("nNum").addEventListener("change", e => setN(e.target.value, true));
+  $("btnLeft").addEventListener("click", () => { state.mode = "left"; update(false); });
+  $("btnRight").addEventListener("click", () => { state.mode = "right"; update(false); });
+  $("clear").addEventListener("click", () => { resetLog(); renderLog(); });
+  window.addEventListener("resize", draw);
+
+  update(true);
+})();
+</script>
+</body>
+</html>
